@@ -21,6 +21,22 @@ sys.path.insert(0, str(project_root))
 from TuaThanTsinn.proj_util_pkg.settings import settings
 
 
+WORK_POOL_NAME = "default"
+
+
+def get_online_workers(pool_name: str) -> list:
+    """查詢指定 work pool 目前在線（ONLINE）的 worker 名稱"""
+    import asyncio
+    from prefect.client.orchestration import get_client
+
+    async def _query():
+        async with get_client() as client:
+            workers = await client.read_workers_for_work_pool(pool_name)
+            return [w.name for w in workers if w.status and w.status.value == "ONLINE"]
+
+    return asyncio.run(_query())
+
+
 def run_command(command: list, description: str) -> bool:
     """執行命令"""
     
@@ -110,21 +126,33 @@ def main():
             )
             
             # 4. 啟動 worker (背景)
+            # 4. 啟動 worker (背景)：已有在線 worker 時跳過，避免每次部署都多開一個
             print("\n📝 步驟 4: 啟動 Worker")
             print("-" * 40)
             try:
-                log_file = Path("worker.log")
-                with open(log_file, "w") as f:
-                    subprocess.Popen(
-                        [sys.executable, "-m", "prefect", "worker", "start", "--pool", "default"],
-                        stdout=f,
-                        stderr=subprocess.STDOUT,
-                        start_new_session=True
-                    )
-                print(f"✅ Worker 已在背景啟動")
-                print(f"📄 日誌文件: {log_file.absolute()}")
+                online_workers = get_online_workers(WORK_POOL_NAME)
             except Exception as e:
-                print(f"❌ 啟動 worker 失敗: {e}")
+                online_workers = None
+                print(f"⚠️ 無法查詢 worker 狀態（{e}），仍嘗試啟動 worker")
+
+            if online_workers:
+                print(f"✅ Work pool '{WORK_POOL_NAME}' 已有 {len(online_workers)} 個在線 worker，略過啟動:")
+                for name in online_workers:
+                    print(f"   - {name}")
+            else:
+                try:
+                    log_file = Path("worker.log")
+                    with open(log_file, "w") as f:
+                        subprocess.Popen(
+                            [sys.executable, "-m", "prefect", "worker", "start", "--pool", WORK_POOL_NAME],
+                            stdout=f,
+                            stderr=subprocess.STDOUT,
+                            start_new_session=True
+                        )
+                    print(f"✅ Worker 已在背景啟動")
+                    print(f"📄 日誌文件: {log_file.absolute()}")
+                except Exception as e:
+                    print(f"❌ 啟動 worker 失敗: {e}")
             
             print("\n" + "=" * 60)
             print("🎉 部署完成！")
