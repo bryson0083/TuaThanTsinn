@@ -24,3 +24,6 @@ temp/
 external_data/
 *_executed.ipynb
 prompts/
+
+# Prefect 啟動腳本 PID 檔
+*.pid

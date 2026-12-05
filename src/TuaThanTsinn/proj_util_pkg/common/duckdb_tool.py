@@ -55,7 +55,7 @@ def insert_dataframe_to_duckdb(
         table_exists = conn.execute(f"""
             SELECT COUNT(*) FROM information_schema.tables 
             WHERE table_name = '{table_name}'
-        """).fetchone()[0] > 0
+        """).fetchall()[0][0] > 0
         
         if not table_exists:
             # 建立新表格結構
@@ -105,7 +105,7 @@ def insert_dataframe_to_duckdb(
             """)
             
             # 計算插入的筆數
-            new_count = conn.execute("SELECT COUNT(*) FROM new_data").fetchone()[0]
+            new_count = conn.execute("SELECT COUNT(*) FROM new_data").fetchall()[0][0]
             logger.info(f"成功插入 {new_count} 筆新資料到 {table_name}")
             return new_count
             
@@ -142,7 +142,7 @@ def get_table_info(
         schema = conn.execute(f"DESCRIBE {table_name}").fetchdf()
         
         # 獲取資料筆數
-        count = conn.execute(f"SELECT COUNT(*) FROM {table_name}").fetchone()[0]
+        count = conn.execute(f"SELECT COUNT(*) FROM {table_name}").fetchall()[0][0]
         
         return {
             "table_name": table_name,
