@@ -24,6 +24,10 @@ temp/
 external_data/
 *_executed.ipynb
 prompts/
+.claude/
+openspec/
+.vscode/
+CLAUDE.md
 
 # Prefect 啟動腳本 PID 檔
 *.pid
